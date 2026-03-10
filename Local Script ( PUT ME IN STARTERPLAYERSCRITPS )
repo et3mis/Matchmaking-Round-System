@@ -1,0 +1,222 @@
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local TweenService = game:GetService("TweenService")
+
+local player = Players.LocalPlayer
+local remotes = ReplicatedStorage:WaitForChild("RoundRemotes")
+local StateRE = remotes:WaitForChild("State")
+local VoteRE = remotes:WaitForChild("Vote")
+
+local function tw(o, ti, p)
+	local t = TweenService:Create(o, ti, p)
+	t:Play()
+	return t
+end
+
+local gui = Instance.new("ScreenGui")
+gui.Name = "RoundShowcaseUI"
+gui.IgnoreGuiInset = true
+gui.ResetOnSpawn = false
+gui.Parent = player:WaitForChild("PlayerGui")
+
+local top = Instance.new("TextLabel")
+top.BackgroundTransparency = 1
+top.Position = UDim2.fromScale(0.5, 0.03)
+top.AnchorPoint = Vector2.new(0.5, 0)
+top.Size = UDim2.new(0, 740, 0, 28)
+top.Font = Enum.Font.GothamMedium
+top.TextSize = 16
+top.TextColor3 = Color3.fromRGB(245,245,245)
+top.Text = ""
+top.Parent = gui
+
+local sub = Instance.new("TextLabel")
+sub.BackgroundTransparency = 1
+sub.Position = UDim2.fromScale(0.5, 0.06)
+sub.AnchorPoint = Vector2.new(0.5, 0)
+sub.Size = UDim2.new(0, 740, 0, 22)
+sub.Font = Enum.Font.Gotham
+sub.TextSize = 14
+sub.TextColor3 = Color3.fromRGB(220,220,220)
+sub.Text = ""
+sub.Parent = gui
+
+local voteFrame = Instance.new("Frame")
+voteFrame.AnchorPoint = Vector2.new(0.5, 0.5)
+voteFrame.Position = UDim2.fromScale(0.5, 0.5)
+voteFrame.Size = UDim2.new(0, 520, 0, 190)
+voteFrame.BackgroundColor3 = Color3.fromRGB(10,10,10)
+voteFrame.BackgroundTransparency = 1
+voteFrame.BorderSizePixel = 0
+voteFrame.Visible = false
+voteFrame.Parent = gui
+
+local vc = Instance.new("UICorner")
+vc.CornerRadius = UDim.new(0, 14)
+vc.Parent = voteFrame
+
+local vs = Instance.new("UIStroke")
+vs.Thickness = 1
+vs.Transparency = 1
+vs.Color = Color3.fromRGB(255,255,255)
+vs.Parent = voteFrame
+
+local title = Instance.new("TextLabel")
+title.BackgroundTransparency = 1
+title.Position = UDim2.new(0, 0, 0, 12)
+title.Size = UDim2.new(1, 0, 0, 24)
+title.Font = Enum.Font.GothamBold
+title.TextSize = 18
+title.TextColor3 = Color3.fromRGB(245,245,245)
+title.TextTransparency = 1
+title.Text = "VOTE FOR A MAP"
+title.Parent = voteFrame
+
+local timer = Instance.new("TextLabel")
+timer.BackgroundTransparency = 1
+timer.Position = UDim2.new(0, 0, 0, 38)
+timer.Size = UDim2.new(1, 0, 0, 20)
+timer.Font = Enum.Font.Gotham
+timer.TextSize = 14
+timer.TextColor3 = Color3.fromRGB(220,220,220)
+timer.TextTransparency = 1
+timer.Text = ""
+timer.Parent = voteFrame
+
+local btn = Instance.new("TextButton")
+btn.Size = UDim2.new(1, -24, 0, 50)
+btn.Position = UDim2.new(0, 12, 0, 85)
+btn.BackgroundColor3 = Color3.fromRGB(20,20,20)
+btn.BackgroundTransparency = 1
+btn.BorderSizePixel = 0
+btn.AutoButtonColor = false
+btn.Font = Enum.Font.GothamMedium
+btn.TextSize = 18
+btn.TextColor3 = Color3.fromRGB(245,245,245)
+btn.Text = "TEST"
+btn.Parent = voteFrame
+
+local bc2 = Instance.new("UICorner")
+bc2.CornerRadius = UDim.new(0, 12)
+bc2.Parent = btn
+
+local bs2 = Instance.new("UIStroke")
+bs2.Thickness = 1
+bs2.Transparency = 1
+bs2.Color = Color3.fromRGB(255,255,255)
+bs2.Parent = btn
+
+local voting = false
+local votedOnce = false
+local currentVotes = 0
+local hideToken = 0
+
+local function updateButton()
+	local suffix = "  (" .. tostring(currentVotes) .. ")"
+	if voting then
+		btn.Text = (votedOnce and "VOTED ✅" or "TEST") .. suffix
+	else
+		btn.Text = "TEST" .. suffix
+	end
+end
+
+local function showVote()
+	hideToken += 1
+	voteFrame.Visible = true
+	tw(voteFrame, TweenInfo.new(0.14, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {BackgroundTransparency = 0.18})
+	tw(vs, TweenInfo.new(0.14, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {Transparency = 0.6})
+	tw(title, TweenInfo.new(0.14, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {TextTransparency = 0})
+	tw(timer, TweenInfo.new(0.14, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {TextTransparency = 0})
+	tw(btn, TweenInfo.new(0.14, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {BackgroundTransparency = 0.35})
+	tw(bs2, TweenInfo.new(0.14, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {Transparency = 0.85})
+end
+
+local function hideVote()
+	hideToken += 1
+	local my = hideToken
+	tw(voteFrame, TweenInfo.new(0.14, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {BackgroundTransparency = 1})
+	tw(vs, TweenInfo.new(0.14, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {Transparency = 1})
+	tw(title, TweenInfo.new(0.14, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {TextTransparency = 1})
+	tw(timer, TweenInfo.new(0.14, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {TextTransparency = 1})
+	tw(btn, TweenInfo.new(0.14, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {BackgroundTransparency = 1})
+	tw(bs2, TweenInfo.new(0.14, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {Transparency = 1})
+
+	task.delay(0.16, function()
+		if hideToken ~= my then return end
+		voteFrame.Visible = false
+	end)
+end
+
+btn.MouseEnter:Connect(function()
+	if not voting or votedOnce then return end
+	tw(btn, TweenInfo.new(0.12, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {BackgroundTransparency = 0.2})
+	tw(bs2, TweenInfo.new(0.12, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {Transparency = 0.7})
+end)
+
+btn.MouseLeave:Connect(function()
+	if not voting or votedOnce then return end
+	tw(btn, TweenInfo.new(0.12, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {BackgroundTransparency = 0.35})
+	tw(bs2, TweenInfo.new(0.12, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {Transparency = 0.85})
+end)
+
+btn.MouseButton1Click:Connect(function()
+	if not voting or votedOnce then return end
+	votedOnce = true
+	updateButton()
+	VoteRE:FireServer("TEST")
+end)
+
+StateRE.OnClientEvent:Connect(function(state, data)
+	sub.Text = ""
+
+	if state == "Waiting" then
+		voting = false
+		votedOnce = false
+		currentVotes = 0
+		top.Text = "WAITING FOR PLAYERS..."
+		hideVote()
+
+	elseif state == "Intermission" then
+		voting = false
+		votedOnce = false
+		currentVotes = 0
+		top.Text = "INTERMISSION: " .. tostring(data)
+		hideVote()
+
+	elseif state == "VoteStart" then
+		voting = true
+		votedOnce = false
+		currentVotes = 0
+		top.Text = "MAP VOTING"
+		timer.Text = "Time: " .. tostring(data.time or "")
+		updateButton()
+		showVote()
+
+	elseif state == "VoteUpdate" then
+		currentVotes = (data and data.TEST) or 0
+		updateButton()
+
+	elseif state == "VoteTimer" then
+		timer.Text = "Time: " .. tostring(data)
+
+	elseif state == "VoteEnd" then
+		voting = false
+		top.Text = "CHOSEN MAP: TEST"
+		hideVote()
+
+	elseif state == "RoundStart" then
+		voting = false
+		top.Text = "ROUND STARTED (TEST)"
+		hideVote()
+
+	elseif state == "Timer" then
+		top.Text = "ROUND TIME LEFT: " .. tostring(data)
+
+	elseif state == "RoundEnd" then
+		voting = false
+		top.Text = "ROUND ENDED"
+		hideVote()
+	end
+end)
+
+hideVote()
