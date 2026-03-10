@@ -1,0 +1,136 @@
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local INTERMISSION = 6
+local VOTING = 8
+local ROUND_TIME = 10
+local POSTROUND = 4
+local MIN_PLAYERS = 1
+
+local TELEPORT_CFRAME = CFrame.new(0, 6, 500)
+local RETURN_CFRAME = CFrame.new(0, 6, 0)
+
+local Remotes = ReplicatedStorage:FindFirstChild("RoundRemotes") or Instance.new("Folder")
+Remotes.Name = "RoundRemotes"
+Remotes.Parent = ReplicatedStorage
+
+local StateRE = Remotes:FindFirstChild("State") or Instance.new("RemoteEvent")
+StateRE.Name = "State"
+StateRE.Parent = Remotes
+
+local VoteRE = Remotes:FindFirstChild("Vote") or Instance.new("RemoteEvent")
+VoteRE.Name = "Vote"
+VoteRE.Parent = Remotes
+
+local phase = "WAITING"
+local votingOpen = false
+local votes = { TEST = 0 }
+local voted = {}
+
+local function broadcast(state, data)
+	StateRE:FireAllClients(state, data)
+end
+
+local function playerCount()
+	return #Players:GetPlayers()
+end
+
+local function safeLoadCharacter(p)
+	if not p or not p.Parent then return end
+	pcall(function()
+		p:LoadCharacter()
+	end)
+end
+
+local function getRoot(p)
+	local c = p.Character
+	return c and c:FindFirstChild("HumanoidRootPart")
+end
+
+local function teleportPlayerTo(p, cf)
+	if not p or not p.Parent then return end
+	if not p.Character or not getRoot(p) then
+		safeLoadCharacter(p)
+		task.wait(0.2)
+	end
+	local root = getRoot(p)
+	if root then
+		root.CFrame = cf + Vector3.new(math.random(-8,8), 0, math.random(-8,8))
+	end
+end
+
+local function teleportAll(cf)
+	for _, p in ipairs(Players:GetPlayers()) do
+		teleportPlayerTo(p, cf)
+	end
+end
+
+local function resetVotes()
+	votes = { TEST = 0 }
+	voted = {}
+end
+
+VoteRE.OnServerEvent:Connect(function(p, mapName)
+	if not votingOpen then return end
+	if not p or not p.Parent then return end
+	if tostring(mapName) ~= "TEST" then return end
+	if voted[p] then return end
+	voted[p] = true
+	votes.TEST += 1
+	broadcast("VoteUpdate", votes)
+end)
+
+Players.PlayerRemoving:Connect(function(p)
+	voted[p] = nil
+end)
+
+while true do
+	while playerCount() < MIN_PLAYERS do
+		phase = "WAITING"
+		votingOpen = false
+		broadcast("Waiting", {need = MIN_PLAYERS})
+		task.wait(1)
+	end
+
+	phase = "INTERMISSION"
+	for i = INTERMISSION, 0, -1 do
+		broadcast("Intermission", i)
+		task.wait(1)
+		if playerCount() < MIN_PLAYERS then break end
+	end
+	if playerCount() < MIN_PLAYERS then
+		continue
+	end
+
+	phase = "VOTING"
+	resetVotes()
+	votingOpen = true
+	broadcast("VoteStart", {time = VOTING, options = {"TEST"}})
+	broadcast("VoteUpdate", votes)
+
+	for i = VOTING, 0, -1 do
+		broadcast("VoteTimer", i)
+		task.wait(1)
+	end
+
+	votingOpen = false
+	phase = "TELEPORT"
+	broadcast("VoteEnd", {map = "TEST"})
+	task.wait(0.6)
+
+	teleportAll(TELEPORT_CFRAME)
+
+	phase = "ROUND"
+	broadcast("RoundStart", {map = "TEST", time = ROUND_TIME})
+
+	for t = ROUND_TIME, 0, -1 do
+		broadcast("Timer", t)
+		task.wait(1)
+	end
+
+	phase = "POST"
+	broadcast("RoundEnd", {winner = "N/A", reason = "Showcase End"})
+	task.wait(POSTROUND)
+
+	teleportAll(RETURN_CFRAME)
+end
